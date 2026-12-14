@@ -1,5 +1,9 @@
 const path = require("node:path");
 const { createApp, text, HttpError } = require("./http.cjs");
+const { createCache } = require("./cache.cjs");
+// Provider responses are cached for 5 minutes so repeat browsing does not
+// burn TMDB quota; the cache key never includes the API credential.
+const providerCache = createCache();
 function buildServer({
   database = path.join(__dirname, "../.data/demo.sqlite"),
   fetchImpl = fetch,
@@ -71,6 +75,15 @@ function buildServer({
         if (url.searchParams.get("sort") === "relevant")
           query.set("vote_count.gte", "100");
       }
+      const cacheKey = endpoint + "?" + new URLSearchParams(
+        [...query.entries()].filter(([key]) => key !== "api_key"),
+      );
+      const cached = providerCache.get(cacheKey);
+      if (cached) {
+        res.setHeader("X-Cache", "HIT");
+        send(res, 200, cached);
+        return true;
+      }
       let upstream;
       try {
         upstream = await fetchImpl(
@@ -85,13 +98,20 @@ function buildServer({
       }
       if (!upstream.ok)
         throw new HttpError(502, "Movie provider request failed.");
-      send(res, 200, await upstream.json());
+      const payload = await upstream.json();
+      providerCache.set(cacheKey, payload);
+      res.setHeader("X-Cache", "MISS");
+      send(res, 200, payload);
       return true;
     },
   });
 }
-if (require.main === module)
-  buildServer().listen(Number(process.env.PORT || 4000), "127.0.0.1", () =>
-    console.log("Movie API: http://localhost:4000"),
+if (require.main === module) {
+  const port = Number(process.env.PORT || 4000);
+  // Loopback by default for local use; hosts such as Render set HOST=0.0.0.0.
+  const host = process.env.HOST || "127.0.0.1";
+  buildServer().listen(port, host, () =>
+    console.log(`Movie Explorer listening on ${host}:${port}`),
   );
+}
 module.exports = { buildServer };
