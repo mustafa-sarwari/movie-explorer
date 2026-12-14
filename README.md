@@ -2,7 +2,7 @@
 
 Browse and search movie cards, inspect movie information, and keep a personal favorites collection. Provider requests go through the backend so the TMDB credential is not sent to the browser.
 
-**Demo status:** The full-stack app runs locally. A separate GitHub Pages preview uses fictional sample movies and browser-only favorites; it does not provide accounts or live TMDB results. Screenshots/video use labeled provider fixtures. Live provider integration requires credentials.
+**Live demo:** [movie-explorer-zbz1.onrender.com](https://movie-explorer-zbz1.onrender.com) — free-tier hosting, so the first load after inactivity can take up to a minute, and demo data resets when the instance restarts. Live movie data requires a TMDB API key configured on the server. A separate GitHub Pages preview uses fictional sample movies and browser-only favorites.
 
 ![Main application interface](docs/screenshots/main.png)
 
@@ -21,6 +21,7 @@ Search a title → inspect the result → save a favorite → reopen Favorites a
 React 19 and Vite → Node.js 24 movie-provider proxy and account API → SQLite favorites. TMDB supplies movie discovery data when configured.
 
 - The proxy allows specific movie routes, bounds pagination and applies a provider timeout.
+- Provider responses are cached in memory for 5 minutes (bounded, oldest-first eviction, `X-Cache: HIT/MISS` header) so repeat browsing does not burn TMDB quota; the API credential is never part of the cache key.
 - A movie ID can appear only once in an account’s favorites.
 - The frontend displays loading and provider errors; saved favorites belong to the current account.
 
